@@ -5,6 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Yellow Mood</title>
 <meta name="description" content="Yellow Mood. Ropa con buen mood. Pide por WhatsApp.">
+<link rel="preconnect" href="https://pabpdemonvuskzfmbfgw.supabase.co" crossorigin>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Fraunces:ital,opsz,wght@0,9..144,300..600;1,9..144,300..600&family=Jost:wght@300..600&display=swap" rel="stylesheet">
@@ -335,7 +336,9 @@ function renderChips(){ const m=new Map(); products.filter(p=>p.active!==false&&
   const cats=[["Todo","Todo"],...m]; if (cat!=="Todo" && !m.has(cat)) cat="Todo";
   $("#chips").replaceChildren(...(cats.length>1?cats:[]).map(([k,t])=>el("button",{class:"chip","aria-pressed":String(k===cat),text:t,onclick(){cat=k;renderChips();renderGrid();}}))); }
 function photo(p, cls){ const ph=()=>el("div",{class:cls||"blank",text:(p.name||"Y")[0]}); if (!(p.images&&p.images[0])) return ph();
-  const i=el("img",{src:p.images[0],alt:p.name,loading:"lazy"}); i.addEventListener("error",()=>i.replaceWith(ph()),{once:true}); return i; }
+  const full=p.images[0], t=thumbOf(full); const i=el("img",{src:t||full,alt:p.name,loading:"lazy",decoding:"async"});
+  i.addEventListener("error",()=>{ if (t && i.getAttribute("src")===t){ i.src=full; return; } i.replaceWith(ph()); }); return i; }
+function thumbOf(u){ const k="/"+CFG.bucket+"/"; const j=String(u||"").indexOf(k); if (j<0) return ""; const n=u.slice(j+k.length); return n.startsWith("t_")?"":u.slice(0,j+k.length)+"t_"+n; }
 function priceNode(p){ const d=el("div",{class:"price",text:money(p.price)}); if (p.old_price && Number(p.old_price)>Number(p.price)) d.append(el("s",{text:money(p.old_price)})); return d; }
 function renderGrid(){
   if (loading) return $("#grid").replaceChildren(...Array.from({length:8},()=>el("div",{class:"card sk","aria-hidden":"true"}, el("div",{class:"ph"}), el("i"), el("i"))));
@@ -353,7 +356,7 @@ function openProduct(p){
   track("product", String(p.id).length>10?p.id:null);
   let size=null; const useSizes = S.sizesOn && p.sizes && p.sizes.length;
   const imgs=p.images||[]; const main = imgs.length? el("img",{class:"main",src:imgs[0],alt:p.name}) : el("div",{class:"blank",text:p.name[0]});
-  const thumbs = imgs.length>1 ? el("div",{class:"thumbs"}, imgs.map((u,i)=>el("button",{"aria-current":String(i===0),"aria-label":"Foto "+(i+1),onclick(e){ main.src=u; thumbs.querySelectorAll("button").forEach(b=>b.setAttribute("aria-current","false")); e.currentTarget.setAttribute("aria-current","true"); }}, el("img",{src:u,alt:""})))) : null;
+  const thumbs = imgs.length>1 ? el("div",{class:"thumbs"}, imgs.map((u,i)=>el("button",{"aria-current":String(i===0),"aria-label":"Foto "+(i+1),onclick(e){ main.src=u; thumbs.querySelectorAll("button").forEach(b=>b.setAttribute("aria-current","false")); e.currentTarget.setAttribute("aria-current","true"); }}, (()=>{ const t=thumbOf(u), im=el("img",{src:t||u,alt:"",loading:"lazy"}); im.addEventListener("error",()=>{ if(t&&im.getAttribute("src")===t) im.src=u; }); return im; })()))) : null;
   const sizeBox = useSizes ? el("div",{}, el("div",{class:"lbl",text:"Talla"}), el("div",{class:"sizes",style:"margin-top:8px"}, p.sizes.map(s=>el("button",{"aria-pressed":"false",text:s,onclick(e){ size=s; e.currentTarget.parentNode.querySelectorAll("button").forEach(b=>b.setAttribute("aria-pressed",String(b===e.currentTarget))); wa.href=waLink(msgOne()); }})))) : null;
   const msgOne=()=> S.waMsg+"\n• "+p.name+(size?" (Talla "+size+")":"")+", "+money(p.price);
   const needSize=()=>{ if (useSizes && !size){ toast("Elige tu talla"); return true; } return false; };
@@ -404,6 +407,7 @@ async function renderAdmin(){
   if (session){ const r=await sb.rpc("ym_is_admin"); isAdmin = r.data===true; }
   if (!session || !isAdmin) return renderLogin();
   if (!costsLoaded) await refresh();
+  setTimeout(ensureThumbs, 1500);
   const tabs=[["productos","Prendas"],["ventas","Ventas"],["apariencia","Personalizar"],["visitas","Visitas"],["cuenta","Cuenta"]];
   const body=el("div",{});
   adminShell([el("div",{class:"tabs",role:"tablist"}, tabs.map(([k,t])=>el("button",{role:"tab","aria-selected":String(k===tab),text:t,onclick(){tab=k;editing=null;renderAdmin();}}))), body]);
@@ -428,9 +432,33 @@ async function shrink(file, max, keepPng){
 async function upload(file, max, keepPng){
   const {blob,ext,type}=await shrink(file,max||1400,keepPng); const path=crypto.randomUUID()+"."+ext;
   const {error}=await sb.storage.from(CFG.bucket).upload(path,blob,{contentType:type,cacheControl:"31536000"});
-  if (error) throw error; return sb.storage.from(CFG.bucket).getPublicUrl(path).data.publicUrl;
+  if (error) throw error;
+  if (!max){ try{ await putThumb(blob, path); }catch(e){} }
+  return sb.storage.from(CFG.bucket).getPublicUrl(path).data.publicUrl;
 }
-function dropImages(urls, exceptId){ const used=new Set(products.filter(x=>x.id!==exceptId).flatMap(x=>x.images||[])); const paths=(urls||[]).filter(u=>!used.has(u)).map(u=>u.split("/"+CFG.bucket+"/")[1]).filter(Boolean); if (paths.length) sb.storage.from(CFG.bucket).remove(paths).then(()=>{},()=>{}); }
+/* miniaturas livianas para el catálogo (t_<nombre>.jpg, 520px) */
+const THUMB_PX=520;
+async function putThumb(src, path){
+  const {blob}=await shrink(src, THUMB_PX, false);
+  const {error}=await sb.storage.from(CFG.bucket).upload("t_"+path, blob, {contentType:"image/jpeg", cacheControl:"31536000"});
+  if (error && !/exist|duplicate/i.test(error.message||"")) throw error;
+}
+let thumbsRunning=false;
+async function ensureThumbs(){
+  if (thumbsRunning || !isAdmin) return; thumbsRunning=true;
+  try{
+    const have=new Set(); for (let off=0;;off+=1000){ const {data,error}=await sb.storage.from(CFG.bucket).list("",{limit:1000,offset:off,search:"t_"}); if (error||!data) break; data.forEach(o=>have.add(o.name)); if (data.length<1000) break; }
+    const k="/"+CFG.bucket+"/";
+    const todo=[...new Set(products.flatMap(p=>p.images||[]))].map(u=>u.split(k)[1]).filter(n=>n && !n.startsWith("t_") && !have.has("t_"+n));
+    let done=0;
+    for (const n of todo){
+      try{ const r=await fetch(sb.storage.from(CFG.bucket).getPublicUrl(n).data.publicUrl); if (!r.ok) continue; await putThumb(await r.blob(), n); done++; }catch(e){}
+      if (done && done%10===0) toast("Optimizando fotos… "+done+" de "+todo.length);
+    }
+    if (done) toast("Fotos optimizadas: "+done);
+  } finally { thumbsRunning=false; }
+}
+function dropImages(urls, exceptId){ const used=new Set(products.filter(x=>x.id!==exceptId).flatMap(x=>x.images||[])); const paths=(urls||[]).filter(u=>!used.has(u)).map(u=>u.split("/"+CFG.bucket+"/")[1]).filter(Boolean).flatMap(n=>[n,"t_"+n]); if (paths.length) sb.storage.from(CFG.bucket).remove(paths).then(()=>{},()=>{}); }
 async function refresh(){ const {data}=await sb.from("ym_products").select("*").order("created_at",{ascending:false}); products=data||[]; await loadCosts(); }
 async function loadCosts(){ const {data,error}=await sb.from("ym_costs").select("product_id,cost"); if(error) return; costs={}; (data||[]).forEach(r=>costs[r.product_id]=Number(r.cost)); costsLoaded=true; }
 
