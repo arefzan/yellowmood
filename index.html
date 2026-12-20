@@ -101,9 +101,9 @@ footer.foot img{height:110px;margin:0 auto 10px;mix-blend-mode:multiply}
 footer.foot p{margin:6px 0;color:var(--soft)}
 .social{display:flex;justify-content:center;gap:10px;flex-wrap:wrap;margin:18px 0}
 .tiny{font-size:12px;letter-spacing:.06em;color:var(--soft);text-decoration:none}
-.fab{position:fixed;right:18px;bottom:18px;z-index:30;width:60px;height:60px;border-radius:50%;background:var(--leaf);display:grid;place-items:center;box-shadow:0 8px 24px rgba(0,0,0,.22);transition:transform .2s}
+.fab{position:fixed;right:18px;bottom:18px;z-index:30;width:60px;height:60px;border-radius:50%;background:#25D366;display:grid;place-items:center;box-shadow:0 8px 24px rgba(0,0,0,.22);transition:transform .2s}
 .fab:hover{transform:scale(1.08)}
-.fab svg{width:30px;height:30px;fill:#fff}
+.fab svg{width:34px;height:34px;fill:#fff}
 
 /* hojas / modales */
 .veil{position:fixed;inset:0;z-index:40;background:rgba(30,20,14,.5);display:flex;align-items:flex-end;justify-content:center;animation:fade .2s}
@@ -213,6 +213,7 @@ footer.foot p{margin:6px 0;color:var(--soft)}
 table.xl{border-collapse:collapse;width:100%;font-size:13px}table.xl th,table.xl td{padding:6px 8px;border-bottom:1px solid var(--line);text-align:left;vertical-align:top}table.xl thead th{font-size:11px;letter-spacing:.06em;text-transform:uppercase;color:var(--soft);white-space:nowrap}
 .gate{position:fixed;inset:0;z-index:60;background:var(--bg);display:flex;align-items:center;justify-content:center;padding:24px}
 .gate form{width:100%;max-width:380px;text-align:center;display:flex;flex-direction:column;gap:14px}
+.gate .glogo{width:150px;max-width:55%;height:auto;margin:0 auto 6px;display:block;border-radius:16px}
 .gate h2{margin:0;font-family:var(--display,inherit);font-size:26px;line-height:1.2}
 .gate p{margin:0;color:var(--soft)}
 .gate input{min-height:50px;border-radius:14px;border:1.5px solid var(--line);background:var(--card);color:var(--ink);padding:0 16px;font-size:16px;text-align:center}
@@ -264,7 +265,7 @@ table.xl{border-collapse:collapse;width:100%;font-size:13px}table.xl th,table.xl
     <a class="tiny" href="#admin">Administrar tienda</a>
   </div></footer>
 
-  <a class="fab" id="fab" target="_blank" rel="noopener" aria-label="Escribir por WhatsApp"><svg viewBox="0 0 24 24"><path d="M3.6 20.4l1.3-4.1A8.5 8.5 0 1 1 8 19.3z" fill="none" stroke="#fff" stroke-width="1.8" stroke-linejoin="round"/><path d="M9.1 8.1c.3-.6.7-.6 1-.6l.7 1.6-.6.8c.5 1 1.300 1.800 2.300 2.300l.8-.6 1.600.7c0 .4-.1.8-.6 1.100-2 .9-5.900-2.900-5.200-5.300z" fill="#fff"/></svg></a>
+  <a class="fab" id="fab" target="_blank" rel="noopener" aria-label="Escribir por WhatsApp"><svg viewBox="0 0 24 24"><path d="M17.472 14.382c-.297-.149-1.758-.867-2.03-.967-.273-.099-.471-.148-.67.15-.197.297-.767.966-.94 1.164-.173.199-.347.223-.644.075-.297-.15-1.255-.463-2.39-1.475-.883-.788-1.48-1.761-1.653-2.059-.173-.297-.018-.458.13-.606.134-.133.298-.347.446-.52.149-.174.198-.298.298-.497.099-.198.05-.371-.025-.52-.075-.149-.669-1.612-.916-2.207-.242-.579-.487-.5-.669-.51-.173-.008-.371-.01-.57-.01-.198 0-.52.074-.792.372-.272.297-1.04 1.016-1.04 2.479 0 1.462 1.065 2.875 1.213 3.074.149.198 2.096 3.2 5.077 4.487.709.306 1.262.489 1.694.625.712.227 1.36.195 1.871.118.571-.085 1.758-.719 2.006-1.413.248-.694.248-1.289.173-1.413-.074-.124-.272-.198-.57-.347m-5.421 7.403h-.004a9.87 9.87 0 01-5.031-1.378l-.361-.214-3.741.982.998-3.648-.235-.374a9.86 9.86 0 01-1.51-5.26c.001-5.45 4.436-9.884 9.888-9.884 2.64 0 5.122 1.03 6.988 2.898a9.825 9.825 0 012.893 6.994c-.003 5.45-4.437 9.884-9.885 9.884m8.413-18.297A11.815 11.815 0 0012.05 0C5.495 0 .16 5.335.157 11.892c0 2.096.547 4.142 1.588 5.945L.057 24l6.305-1.654a11.882 11.882 0 005.683 1.448h.005c6.554 0 11.89-5.335 11.893-11.893a11.821 11.821 0 00-3.48-8.413Z"/></svg></a>
 </div>
 
 <div id="admin" hidden></div>
@@ -694,7 +695,7 @@ function askName(){
     const g=el("div",{class:"gate"}, el("form",{onsubmit(e){ e.preventDefault(); const n=inp.value.trim().replace(/\s+/g," ");
         if (n.length<2){ err.textContent="Escribe tu nombre para continuar."; return; }
         store.set("ym_name",n.slice(0,40)); g.remove(); document.body.style.overflow=""; res(n); }},
-      el("h2",{text:"Indícanos tu nombre para continuar"}), el("p",{text:"Así te atendemos mejor cuando escribas por WhatsApp."}), inp, err, el("button",{class:"btn dark block",text:"Continuar"})));
+      el("img",{class:"glogo",src:S.logo||LOGO,alt:S.name||"Yellow Mood"}), el("h2",{text:"Indícanos tu nombre para continuar"}), el("p",{text:"Así te atendemos mejor cuando escribas por WhatsApp."}), inp, err, el("button",{class:"btn dark block",text:"Continuar"})));
     document.body.style.overflow="hidden"; document.body.append(g); setTimeout(()=>{ try{inp.focus()}catch(e){} },50);
   });
 }
