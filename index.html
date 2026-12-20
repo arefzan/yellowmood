@@ -210,6 +210,13 @@ footer.foot p{margin:6px 0;color:var(--soft)}
 .login img{height:150px;margin:0 auto 8px;mix-blend-mode:multiply}
 .err{color:#B3402A;font-size:14px;min-height:20px}
 @media (prefers-reduced-motion: reduce){*{animation:none!important;transition:none!important}html{scroll-behavior:auto}}
+table.xl{border-collapse:collapse;width:100%;font-size:13px}table.xl th,table.xl td{padding:6px 8px;border-bottom:1px solid var(--line);text-align:left;vertical-align:top}table.xl thead th{font-size:11px;letter-spacing:.06em;text-transform:uppercase;color:var(--soft);white-space:nowrap}
+.gate{position:fixed;inset:0;z-index:60;background:var(--bg);display:flex;align-items:center;justify-content:center;padding:24px}
+.gate form{width:100%;max-width:380px;text-align:center;display:flex;flex-direction:column;gap:14px}
+.gate h2{margin:0;font-family:var(--display,inherit);font-size:26px;line-height:1.2}
+.gate p{margin:0;color:var(--soft)}
+.gate input{min-height:50px;border-radius:14px;border:1.5px solid var(--line);background:var(--card);color:var(--ink);padding:0 16px;font-size:16px;text-align:center}
+.gate input:focus{outline:2px solid var(--brand);border-color:transparent}
 </style>
 </head>
 <body>
@@ -302,7 +309,21 @@ function track(kind, productId){
   let vid = store.get("ym_vid"); if (!vid) { vid = (crypto.randomUUID?crypto.randomUUID():String(Math.random()).slice(2)); store.set("ym_vid",vid); }
   const r=(document.referrer||"").toLowerCase();
   const source = r.includes("instagram")?"instagram": /whatsapp|wa\.me/.test(r)?"whatsapp": r.includes("facebook")?"facebook": r.includes("google")?"google": r.includes("tiktok")?"tiktok": r&&!r.includes(location.host)?"otro":"directo";
-  sb.from("ym_visits").insert({kind, visitor:String(vid).slice(0,40), source, device: innerWidth<760?"teléfono":"computadora", product_id: productId||null}).then(()=>{},()=>{});
+  sb.from("ym_visits").insert({kind, visitor:String(vid).slice(0,40), source, device: innerWidth<760?"teléfono":"computadora", product_id: productId||null, nombre: store.get("ym_name")||null, ...devInfo()}).then(()=>{},()=>{});
+}
+/* qué aparato usa quien entra (sin datos personales) */
+let _dev=null;
+function devInfo(){
+  if (_dev) return _dev;
+  const ua=navigator.userAgent||"", w=Math.min(screen.width,screen.height), h=Math.max(screen.width,screen.height), dpr=Math.round(devicePixelRatio||1);
+  let os="Otro", model=null;
+  if (/iPhone|iPod/.test(ua)) { os="iPhone"; const k=w+"x"+h+"@"+dpr, M={"375x667@2":"iPhone 6/7/8/SE","414x736@3":"iPhone 6/7/8 Plus","375x812@3":"iPhone X/XS/11 Pro/12-13 mini","414x896@2":"iPhone XR/11","414x896@3":"iPhone XS Max/11 Pro Max","390x844@3":"iPhone 12/13/14","428x926@3":"iPhone 12-13 Pro Max/14 Plus","393x852@3":"iPhone 14 Pro/15/16","430x932@3":"iPhone 14 Pro Max/15 Plus/16 Plus","402x874@3":"iPhone 16 Pro","440x956@3":"iPhone 16 Pro Max"}; model=M[k]||"iPhone"; const v=ua.match(/OS (\d+)[_.](\d+)/); if (v) model+=" · iOS "+v[1]; }
+  else if (/iPad/.test(ua)||(/Macintosh/.test(ua)&&navigator.maxTouchPoints>1)) { os="iPad"; model="iPad"; }
+  else if (/Android/.test(ua)) { os="Android"; const m=(ua.match(/Android[^;]*;\s*([^;)]+?)(?:\s+Build|\))/)||[])[1]||""; const b=/^SM-|^GT-/.test(m)?"Samsung ":/^(Redmi|M\d{4}|2\d{6}|POCO)/i.test(m)?"Xiaomi ":/^moto/i.test(m)?"Motorola ":/^(CPH|RMX)/i.test(m)?"Oppo/Realme ":/^V\d{4}|^vivo/i.test(m)?"Vivo ":/^(TECNO|Infinix|itel)/i.test(m)?"":/^(Pixel)/i.test(m)?"Google ":"";
+    model=m&&m!=="K"?(b+m):"Android"; const v=ua.match(/Android (\d+)/); if (v) model+=" · Android "+v[1]; }
+  else if (/Windows/.test(ua)) os="Windows"; else if (/Mac OS X/.test(ua)) os="Mac"; else if (/Linux/.test(ua)) os="Linux";
+  const browser=/Instagram/.test(ua)?"Instagram":/FBAN|FBAV/.test(ua)?"Facebook":/WhatsApp/.test(ua)?"WhatsApp":/EdgA?\//.test(ua)?"Edge":/OPR\//.test(ua)?"Opera":/SamsungBrowser/.test(ua)?"Samsung Internet":/CriOS|Chrome/.test(ua)?"Chrome":/Safari/.test(ua)?"Safari":/Firefox|FxiOS/.test(ua)?"Firefox":"Otro";
+  return (_dev={os, model, browser, screen:screen.width+"x"+screen.height+"@"+dpr});
 }
 
 /* ---------- tienda ---------- */
@@ -646,7 +667,14 @@ async function tabStats(body){
       el("div",{class:"axis"}, el("span",{text:fmt(d.daily[0].d)}), el("span",{text:fmt(d.daily[14].d)}), el("span",{text:"hoy"}))),
     el("div",{class:"box"}, el("div",{class:"lab",text:"De dónde llegan (30 días)"}), hbars(d.sources,"s")),
     el("div",{class:"box"}, el("div",{class:"lab",text:"Prendas más vistas (30 días)"}), hbars(d.top,"name")),
-    el("p",{class:"help",text:"Total desde que abrió la tienda: "+d.total+" visitas."}));
+    el("p",{class:"help",text:"Total desde que abrió la tienda: "+d.total+" visitas."}), el("div",{id:"vdet"}));
+  const {data:x}=await sb.rpc("ym_detalle"); const box=$("#vdet"); if (!box||!x) return;
+  const tbl=(head,rows)=>el("div",{class:"tw",style:"overflow-x:auto"}, el("table",{class:"xl"}, el("thead",{},el("tr",{},head.map(h=>el("th",{text:h})))), el("tbody",{}, rows.length?rows.map(r=>el("tr",{},r.map((c,i)=>el(i?"td":"th",{text:String(c==null?"":c),style:i&&typeof c==="number"?"text-align:right":""})))):[el("tr",{},el("td",{text:"Aún sin datos",colspan:head.length})) ])));
+  box.append(
+    el("div",{class:"box"}, el("div",{class:"lab",text:"Prendas: quién las mira (últimos 60 días)"}), tbl(["Prenda","Vistas","Personas","WhatsApp","Última"], x.productos.map(p=>[p.name,p.vistas,p.personas,p.wa,p.ultima]))),
+    el("div",{class:"box"}, el("div",{class:"lab",text:"Qué teléfono usan (60 días)"}), el("p",{class:"help",style:"margin:4px 0 8px",text:"El iPhone solo permite saber el grupo de modelos. En Android sale el modelo exacto."}), tbl(["Equipo","Personas","Visitas"], x.telefonos.map(t=>[t.equipo,t.personas,t.visitas]))),
+    el("div",{class:"box"}, el("div",{class:"lab",text:"Visitantes recientes (30 días)"}), el("p",{class:"help",style:"margin:4px 0 8px",text:"Aparece el nombre que escribió al entrar. Si vuelve, sale en la misma fila."}),
+      tbl(["Nombre","Aparato","Desde","Días","Última","Prendas que vio","Pidió"], x.visitantes.map(v=>[v.nombre||("Sin nombre ("+v.id+")"), v.model||v.os||v.device||"", v.source||"", v.dias, v.ultima, v.productos||"—", v.pidio?"Sí":""]))));
 }
 function tabAccount(body){
   const err=el("div",{class:"err",role:"alert"});
@@ -657,6 +685,19 @@ function tabAccount(body){
     el("button",{class:"btn block",text:"Cerrar sesión",onclick:async()=>{ await sb.auth.signOut(); isAdmin=false; renderAdmin(); }}));
 }
 
+
+/* pide el nombre antes de ver la tienda */
+function askName(){
+  return new Promise(res=>{
+    const inp=el("input",{type:"text",placeholder:"Tu nombre",autocomplete:"given-name",maxlength:"40","aria-label":"Tu nombre"});
+    const err=el("div",{class:"err",role:"alert"});
+    const g=el("div",{class:"gate"}, el("form",{onsubmit(e){ e.preventDefault(); const n=inp.value.trim().replace(/\s+/g," ");
+        if (n.length<2){ err.textContent="Escribe tu nombre para continuar."; return; }
+        store.set("ym_name",n.slice(0,40)); g.remove(); document.body.style.overflow=""; res(n); }},
+      el("h2",{text:"Indícanos tu nombre para continuar"}), el("p",{text:"Así te atendemos mejor cuando escribas por WhatsApp."}), inp, err, el("button",{class:"btn dark block",text:"Continuar"})));
+    document.body.style.overflow="hidden"; document.body.append(g); setTimeout(()=>{ try{inp.focus()}catch(e){} },50);
+  });
+}
 /* ---------- arranque ---------- */
 function route(){ const admin = location.hash==="#admin"; $("#store").hidden=admin; A.hidden=!admin; document.querySelectorAll(".veil").forEach(v=>v.remove()); document.body.style.overflow=""; if (admin) renderAdmin(); }
 addEventListener("hashchange",route);
@@ -668,6 +709,7 @@ async function start(){
   if (live){ route();
     try { const {data:{session}}=await sb.auth.getSession(); isAdmin=!!session; } catch(e){}
     let seen=false; try{ seen=sessionStorage.getItem("ym_seen")==="1"; sessionStorage.setItem("ym_seen","1"); }catch(e){}
+    if (!isAdmin && location.hash!=="#admin" && !store.get("ym_name")) await askName();
     if (!seen) track("view");
   }
 }
